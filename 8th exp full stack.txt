@@ -1,0 +1,394 @@
+//8.1 exp
+
+// ========================================
+// FullStack 8.1 — CRUD Operations using Mongoose
+// Product Management API
+// ========================================
+
+const express = require("express");
+const mongoose = require("mongoose");
+const bodyParser = require("body-parser");
+
+// Initialize Express App
+const app = express();
+app.use(bodyParser.json());
+
+// ----------------------------------------
+// 1️⃣ Connect to MongoDB
+// ----------------------------------------
+mongoose.connect("mongodb://localhost:27017/productDB", {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+})
+.then(() => console.log("✅ Connected to MongoDB"))
+.catch((err) => console.error("❌ MongoDB connection failed:", err));
+
+// ----------------------------------------
+// 2️⃣ Define Product Schema
+// ----------------------------------------
+const productSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  price: { type: Number, required: true },
+  category: String,
+  description: String,
+  inStock: { type: Boolean, default: true }
+});
+
+// Create Model
+const Product = mongoose.model("Product", productSchema);
+
+// ----------------------------------------
+// 3️⃣ CRUD API Routes
+// ----------------------------------------
+
+// ➕ CREATE a new product
+app.post("/products", async (req, res) => {
+  try {
+    const newProduct = new Product(req.body);
+    await newProduct.save();
+    res.status(201).json({ message: "Product added successfully", product: newProduct });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 📜 READ all products
+app.get("/products", async (req, res) => {
+  try {
+    const products = await Product.find();
+    res.json(products);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 🔍 READ product by ID
+app.get("/products/:id", async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) return res.status(404).json({ message: "Product not found" });
+    res.json(product);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ✏️ UPDATE a product
+app.put("/products/:id", async (req, res) => {
+  try {
+    const updated = await Product.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+    if (!updated) return res.status(404).json({ message: "Product not found" });
+    res.json({ message: "Product updated successfully", product: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ❌ DELETE a product
+app.delete("/products/:id", async (req, res) => {
+  try {
+    const deleted = await Product.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ message: "Product not found" });
+    res.json({ message: "Product deleted successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------
+// 4️⃣ Start the Server
+// ----------------------------------------
+const PORT = 3000;
+app.listen(PORT, () =>
+  console.log(`🚀 Server running on http://localhost:${PORT}`)
+);
+
+
+
+
+//8.2 experiment
+
+// ======================================
+// FullStack 8.2 — Student Management System (MVC)
+// ======================================
+
+const express = require("express");
+const mongoose = require("mongoose");
+const bodyParser = require("body-parser");
+const path = require("path");
+const studentController = require("./controllers/studentController");
+
+const app = express();
+
+// Middleware
+app.use(bodyParser.urlencoded({ extended: true }));
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views"));
+
+// MongoDB Connection
+mongoose.connect("mongodb://localhost:27017/studentDB", {
+  useNewUrlParser: true,
+  useUnifiedTopology: true
+})
+.then(() => console.log("✅ Connected to MongoDB"))
+.catch((err) => console.error("❌ Database connection error:", err));
+
+// Routes
+app.get("/", studentController.viewAllStudents);
+app.get("/add", studentController.addStudentForm);
+app.post("/add", studentController.saveStudent);
+app.get("/edit/:id", studentController.editStudentForm);
+app.post("/edit/:id", studentController.updateStudent);
+app.get("/delete/:id", studentController.deleteStudent);
+
+// Start Server
+const PORT = 3000;
+app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
+const Student = require("../models/Student");
+
+// 📜 View all students
+exports.viewAllStudents = async (req, res) => {
+  const students = await Student.find();
+  res.render("index", { students });
+};
+
+// ➕ Show add form
+exports.addStudentForm = (req, res) => {
+  res.render("add");
+};
+
+// 💾 Save new student
+exports.saveStudent = async (req, res) => {
+  const { name, rollNo, course, year } = req.body;
+  await Student.create({ name, rollNo, course, year });
+  res.redirect("/");
+};
+
+// ✏️ Show edit form
+exports.editStudentForm = async (req, res) => {
+  const student = await Student.findById(req.params.id);
+  res.render("edit", { student });
+};
+
+// 🔁 Update student
+exports.updateStudent = async (req, res) => {
+  const { name, rollNo, course, year } = req.body;
+  await Student.findByIdAndUpdate(req.params.id, { name, rollNo, course, year });
+  res.redirect("/");
+};
+
+// ❌ Delete student
+exports.deleteStudent = async (req, res) => {
+  await Student.findByIdAndDelete(req.params.id);
+  res.redirect("/");
+};
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Student Management System</title>
+  <style>
+    body { font-family: Arial; background: #f2f2f2; }
+    table { width: 70%; margin: auto; border-collapse: collapse; background: white; }
+    th, td { padding: 10px; border: 1px solid #ccc; text-align: center; }
+    a { text-decoration: none; color: blue; }
+    .btn { background: #4CAF50; color: white; padding: 8px 15px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h2 style="text-align:center;">🎓 Student Management System</h2>
+  <div style="text-align:center; margin-bottom: 20px;">
+    <a href="/add" class="btn">➕ Add New Student</a>
+  </div>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Roll No</th>
+      <th>Course</th>
+      <th>Year</th>
+      <th>Actions</th>
+    </tr>
+    <% students.forEach(student => { %>
+      <tr>
+        <td><%= student.name %></td>
+        <td><%= student.rollNo %></td>
+        <td><%= student.course %></td>
+        <td><%= student.year %></td>
+        <td>
+          <a href="/edit/<%= student._id %>">✏️ Edit</a> |
+          <a href="/delete/<%= student._id %>" onclick="return confirm('Are you sure?')">🗑️ Delete</a>
+        </td>
+      </tr>
+    <% }) %>
+  </table>
+</body>
+</html>
+
+
+
+
+//8.3 experiment
+
+// =======================================================
+// FullStack 8.3 — E-Commerce Catalog with Nested Documents
+// Node.js + Express + Mongoose
+// =======================================================
+
+const express = require("express");
+const mongoose = require("mongoose");
+const bodyParser = require("body-parser");
+
+const app = express();
+app.use(bodyParser.json());
+
+// --------------------------------------------
+// 1️⃣ Connect to MongoDB
+// --------------------------------------------
+mongoose.connect("mongodb://localhost:27017/ecommerceCatalog", {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+})
+.then(() => console.log("✅ Connected to MongoDB"))
+.catch(err => console.error("❌ MongoDB connection failed:", err));
+
+// --------------------------------------------
+// 2️⃣ Define Schema with Nested Structure
+// --------------------------------------------
+
+// Product Schema (embedded)
+const productSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  price: { type: Number, required: true },
+  brand: String,
+  stock: { type: Number, default: 0 },
+});
+
+// Category Schema (contains nested array of products)
+const categorySchema = new mongoose.Schema({
+  categoryName: { type: String, required: true },
+  description: String,
+  products: [productSchema],
+});
+
+// Model
+const Category = mongoose.model("Category", categorySchema);
+
+// --------------------------------------------
+// 3️⃣ CRUD Routes
+// --------------------------------------------
+
+// ➕ CREATE a new category with products
+app.post("/categories", async (req, res) => {
+  try {
+    const category = new Category(req.body);
+    await category.save();
+    res.status(201).json({ message: "Category created successfully", category });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 📜 READ all categories
+app.get("/categories", async (req, res) => {
+  try {
+    const categories = await Category.find();
+    res.json(categories);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 🔍 READ category by ID
+app.get("/categories/:id", async (req, res) => {
+  try {
+    const category = await Category.findById(req.params.id);
+    if (!category) return res.status(404).json({ message: "Category not found" });
+    res.json(category);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ✏️ UPDATE category or its description
+app.put("/categories/:id", async (req, res) => {
+  try {
+    const updated = await Category.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+    if (!updated) return res.status(404).json({ message: "Category not found" });
+    res.json({ message: "Category updated successfully", category: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ➕ ADD product to a category
+app.post("/categories/:id/products", async (req, res) => {
+  try {
+    const category = await Category.findById(req.params.id);
+    if (!category) return res.status(404).json({ message: "Category not found" });
+
+    category.products.push(req.body);
+    await category.save();
+    res.json({ message: "Product added successfully", category });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ✏️ UPDATE product details inside category
+app.put("/categories/:categoryId/products/:productId", async (req, res) => {
+  try {
+    const category = await Category.findById(req.params.categoryId);
+    if (!category) return res.status(404).json({ message: "Category not found" });
+
+    const product = category.products.id(req.params.productId);
+    if (!product) return res.status(404).json({ message: "Product not found" });
+
+    Object.assign(product, req.body);
+    await category.save();
+    res.json({ message: "Product updated successfully", category });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ❌ DELETE product from category
+app.delete("/categories/:categoryId/products/:productId", async (req, res) => {
+  try {
+    const category = await Category.findById(req.params.categoryId);
+    if (!category) return res.status(404).json({ message: "Category not found" });
+
+    category.products = category.products.filter(
+      (p) => p._id.toString() !== req.params.productId
+    );
+
+    await category.save();
+    res.json({ message: "Product deleted successfully", category });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ❌ DELETE category
+app.delete("/categories/:id", async (req, res) => {
+  try {
+    const deleted = await Category.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ message: "Category not found" });
+    res.json({ message: "Category deleted successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --------------------------------------------
+// 4️⃣ Start the Server
+// --------------------------------------------
+const PORT = 4000;
+app.listen(PORT, () => console.log(`🚀 Server running at http://localhost:${PORT}`));
+
+
